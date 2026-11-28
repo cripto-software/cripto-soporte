@@ -154,6 +154,20 @@
 #                     gratis). En el celular, «Más opciones» ya no muestra la
 #                     pantalla de conexión de RustDesk: se conecta solo desde
 #                     «Soy técnico». Windows no cambia en pantallas.
+#   v2.9  28/11/2026  Aviso suave cuando el equipo del cliente rechaza a un
+#                     técnico sin CRIPTO Pro: título «CRIPTO Pro», ícono de
+#                     información, texto en el idioma del técnico y botón
+#                     «Hacerme Pro» (activar el código o pedirlo por WhatsApp).
+#                     Windows y Android (celular del técnico).
+#                     Celular del cliente: al aceptar una llamada de voz se
+#                     pide el permiso del micrófono (antes la llamada quedaba
+#                     sin audio del cliente); «Mensajes» y «Colgar» están en
+#                     cripto_inicio.dart v1.5.
+#                     Técnico en el celular: al controlar una PC la pantalla
+#                     gira con el sensor (horizontal) aunque el celular tenga
+#                     el giro bloqueado, y vuelve a lo normal al salir; la
+#                     pantalla remota se ajusta al celular por defecto
+#                     (calidad equilibrada para datos móviles).
 # ============================================================
 
 import os
@@ -502,6 +516,13 @@ AJUSTES_IMAGEN_CRIPTO = {
     "i444": "Y",                 # Color real 4:4:4 (texto nítido)
     "view_style": "adaptive",    # Ajustar la pantalla remota a la ventana
     "codec-preference": "auto",  # El mejor códec que soporten los dos equipos
+}
+# v2.9 — Celular del técnico: pantalla remota ajustada al celular y calidad
+# equilibrada (rinde mejor con datos móviles). El técnico puede cambiarlo.
+AJUSTES_IMAGEN_CELULAR = {
+    "view_style": "adaptive",
+    "image_quality": "balanced",
+    "codec-preference": "auto",
 }
 # Ajustes fijos de fábrica: el servidor propio no se puede cambiar desde la app.
 AJUSTES_FIJOS_CRIPTO = {
@@ -1373,6 +1394,115 @@ def aplicar_celular_tecnico() -> None:
     )
 
 
+def aplicar_aviso_pro() -> None:
+    """v2.9 — Aviso suave «CRIPTO Pro» con el botón «Hacerme Pro» (Windows y Android)."""
+    comun = RAIZ / "flutter" / "lib" / "common.dart"
+    reemplazar_una_vez(
+        comun,
+        r"(?m)^import 'models/platform_model\.dart';$",
+        "import 'models/platform_model.dart';\n"
+        "import 'cripto/cripto_licencia.dart';\n"
+        "import 'cripto/cripto_idioma.dart';",
+        "Importación del aviso CRIPTO Pro",
+    )
+    reemplazar_una_vez(
+        comun,
+        r"(    int\? submitTimeout\}\) \{\n  dialogManager\.dismissAll\(\);\n)(  if \(type\.contains\('insecure-connection'\)\) \{)",
+        "    int? submitTimeout}) {\n"
+        "  dialogManager.dismissAll();\n"
+        "  // CRIPTO v2.9: rechazo por falta de CRIPTO Pro → aviso suave en el idioma\n"
+        "  // del técnico, con la opción «Hacerme Pro».\n"
+        "  final criptoAvisoPro = criptoMensajeSinLicencia(text);\n"
+        "  if (criptoAvisoPro != null) {\n"
+        "    type = 'nocancel-info';\n"
+        "    title = 'CRIPTO Pro';\n"
+        "    text = criptoAvisoPro;\n"
+        "  }\n"
+        "  if (type.contains('insecure-connection')) {",
+        "Aviso suave «CRIPTO Pro» en el mensaje de rechazo",
+    )
+    reemplazar_una_vez(
+        comun,
+        r"(  if \(link\.isNotEmpty\) \{\n    buttons\.insert\(0, dialogButton\('JumpLink', onPressed: jumplink\)\);\n  \})",
+        "  if (link.isNotEmpty) {\n"
+        "    buttons.insert(0, dialogButton('JumpLink', onPressed: jumplink));\n"
+        "  }\n"
+        "  // CRIPTO v2.9: botón «Hacerme Pro».\n"
+        "  if (criptoAvisoPro != null) {\n"
+        "    buttons.insert(\n"
+        "        0,\n"
+        "        dialogButton(criptoT('Hacerme Pro'), onPressed: () async {\n"
+        "          dialogManager.dismissAll();\n"
+        "          await criptoHacersePro();\n"
+        "          closeConnection();\n"
+        "        }));\n"
+        "  }",
+        "Botón «Hacerme Pro»",
+    )
+
+
+def aplicar_llamada_celular() -> None:
+    """v2.9 — Llamada de voz en el celular: pedir el micrófono al aceptar (solo Android)."""
+    reemplazar_una_vez(
+        RAIZ / "flutter" / "lib" / "models" / "server_model.dart",
+        r"      \(\) => handleVoiceCall\(client, true\),",
+        "      () async {\n"
+        "        // CRIPTO v2.9: el micrófono se pide al aceptar la llamada.\n"
+        "        if (isAndroid && !await AndroidPermissionManager.check(kRecordAudio)) {\n"
+        "          await AndroidPermissionManager.request(kRecordAudio);\n"
+        "        }\n"
+        "        handleVoiceCall(client, true);\n"
+        "      },",
+        "Micrófono al aceptar la llamada de voz",
+    )
+
+
+def aplicar_rotacion_celular() -> None:
+    """v2.9 — Técnico en el celular: giro horizontal y pantalla ajustada (solo Android)."""
+    # Giro con el sensor solo mientras se controla otro equipo.
+    reemplazar_una_vez(
+        RAIZ / "flutter" / "android" / "app" / "src" / "main" / "kotlin" / "com" / "carriez"
+        / "flutter_hbb" / "MainActivity.kt",
+        r"(                \"on_voice_call_started\" -> \{)",
+        "                \"cripto_girar\" -> {\n"
+        "                    // CRIPTO v2.9: durante el control remoto la pantalla gira con el\n"
+        "                    // sensor (aunque el giro esté bloqueado); al salir, lo normal.\n"
+        "                    requestedOrientation = if (call.arguments == true)\n"
+        "                        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR\n"
+        "                    else\n"
+        "                        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED\n"
+        "                    result.success(true)\n"
+        "                }\n"
+        "                \"on_voice_call_started\" -> {",
+        "Giro con el sensor durante el control remoto (Kotlin)",
+    )
+    remota = RAIZ / "flutter" / "lib" / "mobile" / "pages" / "remote_page.dart"
+    reemplazar_una_vez(
+        remota,
+        r"(    WakelockManager\.enable\(_uniqueKey\);\n)",
+        "    WakelockManager.enable(_uniqueKey);\n"
+        "    // CRIPTO v2.9: permitir la pantalla horizontal mientras se controla otro equipo.\n"
+        "    if (isAndroid) unawaited(gFFI.invokeMethod(\"cripto_girar\", true));\n",
+        "Pantalla horizontal al abrir la sesión",
+    )
+    reemplazar_una_vez(
+        remota,
+        r"(    unawaited\(bind\.sessionClose\(sessionId: sessionId\)\);\n)",
+        "    unawaited(bind.sessionClose(sessionId: sessionId));\n"
+        "    // CRIPTO v2.9: al salir de la sesión, el giro vuelve a lo normal.\n"
+        "    if (isAndroid) unawaited(gFFI.invokeMethod(\"cripto_girar\", false));\n",
+        "Giro normal al cerrar la sesión",
+    )
+    # Pantalla remota ajustada al celular y calidad equilibrada por defecto.
+    reemplazar_una_vez(
+        RAIZ / "libs" / "hbb_common" / "src" / "config.rs",
+        r"pub static ref DEFAULT_DISPLAY_SETTINGS: RwLock<HashMap<String, String>> = Default::default\(\);",
+        "pub static ref DEFAULT_DISPLAY_SETTINGS: RwLock<HashMap<String, String>> = "
+        + _mapa_rust(AJUSTES_IMAGEN_CELULAR) + ";",
+        "Pantalla remota ajustada al celular por defecto",
+    )
+
+
 def main() -> None:
     windows = "--windows" in sys.argv[1:]
     print(f"[CRIPTO] Aplicando marca CRIPTO Support ({'Windows' if windows else 'Android'})…")
@@ -1388,6 +1518,9 @@ def main() -> None:
         aplicar_iconos()
         aplicar_flutter()
         aplicar_celular_tecnico()  # v2.8 — modo «Soy técnico»
+        aplicar_llamada_celular()  # v2.9 — micrófono en la llamada de voz
+        aplicar_rotacion_celular()  # v2.9 — horizontal al controlar desde el celular
+    aplicar_aviso_pro()  # v2.9 — aviso suave «CRIPTO Pro» (Windows y Android)
     print("[CRIPTO] Marca aplicada correctamente.")
 
 
