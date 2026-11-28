@@ -31,6 +31,10 @@
 //                     mensaje para el celular sin licencia que intenta entrar
 //                     a una PC; mensajes en español e inglés; el pase indica
 //                     el origen (CELULAR o PC) para el registro de sesiones.
+//   v1.3  28/11/2026  Avisos suaves sin CRIPTO Pro (sin «no autorizado»). Las
+//                     primeras frases en español deben coincidir con las de
+//                     cripto_licencia.dart, que las muestra en el idioma del
+//                     técnico con el botón «Hacerme Pro».
 // ============================================================
 
 use hbb_common::{
@@ -52,16 +56,16 @@ const API: &str = "https://api.criptosoftware.com/api/soporte/licencia";
 pub const OPCION_CREDENCIAL: &str = "cripto-credencial";
 /// Mensaje que recibe un técnico sin autorización al intentar entrar a un celular.
 #[allow(dead_code)]
-pub const MENSAJE_BLOQUEO: &str = "Este técnico no está autorizado por CRIPTO. \
-Si necesita ayuda, escríbanos al WhatsApp 098 566 6807. / \
-This technician is not authorized by CRIPTO. \
-If you need help, message us on WhatsApp +593 98 566 6807.";
+pub const MENSAJE_BLOQUEO: &str = "Para dar soporte a celulares se necesita CRIPTO Pro. \
+Puede activarlo o pedirlo por WhatsApp al 098 566 6807. / \
+Supporting phones requires CRIPTO Pro. \
+You can activate it or request it on WhatsApp at +593 98 566 6807.";
 /// v1.2 — Mensaje para un celular sin licencia de técnico que intenta entrar a una PC.
 #[allow(dead_code)]
-pub const MENSAJE_CELULAR_SIN_LICENCIA: &str = "Para dar soporte desde el celular necesita \
-una licencia de técnico CRIPTO Pro activa. WhatsApp 098 566 6807. / \
-Giving support from a phone requires an active CRIPTO Pro technician license. \
-WhatsApp +593 98 566 6807.";
+pub const MENSAJE_CELULAR_SIN_LICENCIA: &str = "Para dar soporte desde el celular se necesita \
+CRIPTO Pro. Puede activarlo o pedirlo por WhatsApp al 098 566 6807. / \
+Giving support from a phone requires CRIPTO Pro. \
+You can activate it or request it on WhatsApp at +593 98 566 6807.";
 
 const ESPERA_MAXIMA: Duration = Duration::from_secs(8);
 /// Un pase ya validado en ESTE celular se acepta de nuevo durante este tiempo
