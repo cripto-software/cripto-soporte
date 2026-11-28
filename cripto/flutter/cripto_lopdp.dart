@@ -25,6 +25,7 @@
 //                     corta en dos líneas.
 //   v1.3  27/11/2026  Textos en español e inglés (criptoT, cripto_idioma.dart)
 //                     y nombre «CRIPTO Support». Botón «Idioma» antes de aceptar. El texto en español es el que rige.
+//   v1.4  28/11/2026  Botón de idioma compacto (solo 🌐) en el encabezado.
 // ============================================================
 
 import 'package:flutter/material.dart';
@@ -214,7 +215,9 @@ class _CriptoConsentimientoPageState extends State<CriptoConsentimientoPage> {
                       ),
                       // Elegir el idioma antes de aceptar.
                       CriptoBotonIdioma(
-                          color: Colors.white, alCambiar: () => setState(() {})),
+                          color: Colors.white,
+                          compacto: true,
+                          alCambiar: () => setState(() {})),
                     ],
                   ),
                 ),

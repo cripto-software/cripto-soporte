@@ -20,6 +20,8 @@
 // ------------------------------------------------------------
 // Historial
 //   v1.0  27/11/2026  Versión inicial: español (base) e inglés.
+//   v1.1  28/11/2026  Botón compacto (solo el ícono 🌐) para los encabezados
+//                     del celular, así el título queda en una sola línea.
 // ============================================================
 
 import 'dart:io';
@@ -131,7 +133,11 @@ class CriptoBotonIdioma extends StatefulWidget {
   /// Se llama después de cambiar el idioma (para redibujar la pantalla).
   final VoidCallback? alCambiar;
 
-  const CriptoBotonIdioma({Key? key, this.color, this.alCambiar}) : super(key: key);
+  /// v1.1 — Solo el ícono, sin el nombre del idioma (pantallas angostas).
+  final bool compacto;
+
+  const CriptoBotonIdioma({Key? key, this.color, this.alCambiar, this.compacto = false})
+      : super(key: key);
 
   @override
   State<CriptoBotonIdioma> createState() => _CriptoBotonIdiomaState();
@@ -168,11 +174,13 @@ class _CriptoBotonIdiomaState extends State<CriptoBotonIdioma> {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.language, size: 20, color: color),
-          const SizedBox(width: 6),
-          Text(actual?.nombre ?? 'Idioma',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: color)),
-          Icon(Icons.arrow_drop_down, size: 20, color: color),
+          Icon(Icons.language, size: widget.compacto ? 24 : 20, color: color),
+          if (!widget.compacto) ...[
+            const SizedBox(width: 6),
+            Text(actual?.nombre ?? 'Idioma',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: color)),
+            Icon(Icons.arrow_drop_down, size: 20, color: color),
+          ],
         ]),
       ),
     );

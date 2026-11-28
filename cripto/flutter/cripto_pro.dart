@@ -19,6 +19,7 @@
 //   v1.0  27/11/2026  Versión inicial (fase 1 de CRIPTO Soporte Windows v2.6).
 //   v1.1  27/11/2026  Textos en español e inglés (criptoT, cripto_idioma.dart)
 //                     y nombre «CRIPTO Support».
+//   v1.2  28/11/2026  Botón «Activar licencia de soporte» (antes «de técnico»).
 // ============================================================
 
 import 'package:flutter/material.dart';
@@ -285,7 +286,7 @@ class _VentanaFuncionPro extends StatelessWidget {
             foregroundColor: MaterialStateProperty.all(Colors.white),
           ),
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(criptoT('Activar licencia de técnico')),
+          child: Text(criptoT('Activar licencia de soporte')),
         ),
       ],
     );

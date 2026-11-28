@@ -4,7 +4,7 @@
 // 📌 ARCHIVO: cripto_licencia.dart
 // 📝 RESUMEN: Licencia de técnico en CRIPTO Soporte para Windows.
 //             • Línea bajo «Dar soporte»: muestra si la licencia está
-//               activa o un enlace «Activar licencia de técnico».
+//               activa o un enlace «Activar licencia de soporte».
 //             • Ventana de activación: el técnico escribe su código
 //               CRS-XXXX-XXXX-XXXX y su nombre; el servidor de PCG SAS
 //               ata la licencia a este equipo y entrega una credencial
@@ -33,6 +33,13 @@
 //                     (antes «localhost»); criptoCerrarLicencia() para quitar
 //                     la licencia de este equipo; aviso de los Términos de uso
 //                     para técnicos en la ventana de activación.
+//   v1.5  28/11/2026  El enlace y la ventana dicen «Activar licencia de soporte»
+//                     (antes «Activar licencia de técnico»).
+//   v1.6  28/11/2026  Aviso suave cuando el equipo del cliente rechaza a un
+//                     técnico sin CRIPTO Pro: se muestra en el idioma del
+//                     técnico (criptoMensajeSinLicencia) con la opción
+//                     «Hacerme Pro» (criptoHacersePro): activar el código o
+//                     pedir CRIPTO Pro por WhatsApp.
 // ============================================================
 
 import 'dart:convert';
@@ -43,6 +50,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
+import '../common.dart';
 import '../models/platform_model.dart';
 import 'cripto_idioma.dart';
 
@@ -78,6 +86,76 @@ Future<void> criptoCerrarLicencia() async {
   await bind.mainSetLocalOption(key: kCriptoOpcionCredencial, value: '');
   await bind.mainSetLocalOption(key: kCriptoOpcionLicenciaInfo, value: '');
   debugPrint('[CRIPTO] Licencia de técnico quitada de este equipo');
+}
+
+// ------------------------------------------------------------
+// v1.6 — Rechazo por falta de CRIPTO Pro
+// ------------------------------------------------------------
+/// Frases con las que empieza el aviso que envía el equipo del cliente
+/// (cripto_licencia.rs). Deben coincidir EXACTAMENTE con las del motor.
+const String _kMarcaProACelular = 'Para dar soporte a celulares se necesita CRIPTO Pro';
+const String _kMarcaProDesdeCelular = 'Para dar soporte desde el celular se necesita CRIPTO Pro';
+const String kCriptoWhatsAppLicencia = '593985666807';
+
+/// Si [texto] es el rechazo por falta de CRIPTO Pro, devuelve el aviso en el
+/// idioma del técnico; si no, null.
+String? criptoMensajeSinLicencia(String texto) {
+  if (texto.contains(_kMarcaProDesdeCelular)) {
+    return criptoT('Para dar soporte desde el celular se necesita CRIPTO Pro. Puede activarlo aquí mismo o pedirlo por WhatsApp al 098 566 6807.');
+  }
+  if (texto.contains(_kMarcaProACelular)) {
+    return criptoT('Para dar soporte a celulares se necesita CRIPTO Pro. Puede activarlo aquí mismo o pedirlo por WhatsApp al 098 566 6807.');
+  }
+  return null;
+}
+
+/// Ventana «Hazte CRIPTO Pro»: activar el código o pedirlo por WhatsApp.
+Future<void> criptoHacersePro() async {
+  final ctx = globalKey.currentContext;
+  if (ctx == null) return;
+  debugPrint('[CRIPTO] Hacerme Pro: ventana abierta');
+  final opcion = await showDialog<String>(
+    context: ctx,
+    builder: (c) => AlertDialog(
+      title: Text(criptoT('Hazte CRIPTO Pro'),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: kCriptoLicTexto)),
+      content: SizedBox(
+        width: 400,
+        child: Text(
+          criptoT('Con CRIPTO Pro puede dar soporte a celulares, hacer llamadas, pasar archivos y grabar las sesiones. Si ya tiene su código, actívelo ahora.'),
+          style: const TextStyle(fontSize: 14, height: 1.5, color: kCriptoLicTexto),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(c).pop(),
+          child: Text(criptoT('Ahora no')),
+        ),
+        OutlinedButton(
+          onPressed: () => Navigator.of(c).pop('whatsapp'),
+          child: Text(criptoT('Quiero CRIPTO Pro')),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(backgroundColor: kCriptoLicAzul),
+          onPressed: () => Navigator.of(c).pop('activar'),
+          child: Text(criptoT('Ya tengo mi código'), style: const TextStyle(color: Colors.white)),
+        ),
+      ],
+    ),
+  );
+  if (opcion == 'activar') {
+    final ctx2 = globalKey.currentContext;
+    if (ctx2 != null) await criptoMostrarActivarLicencia(ctx2);
+  } else if (opcion == 'whatsapp') {
+    final texto = Uri.encodeComponent(criptoT('Hola, quiero CRIPTO Pro para dar soporte.'));
+    try {
+      await launchUrl(Uri.parse('https://wa.me/$kCriptoWhatsAppLicencia?text=$texto'),
+          mode: LaunchMode.externalApplication);
+    } catch (e) {
+      debugPrint('[CRIPTO] Hacerme Pro: no se pudo abrir WhatsApp (${e.runtimeType})');
+    }
+  }
+  debugPrint('[CRIPTO] Hacerme Pro: opción ${opcion ?? 'ahora no'}');
 }
 
 /// Datos visibles de la licencia activada (sin secretos).
@@ -132,7 +210,7 @@ class _CriptoLicenciaTecnicoState extends State<CriptoLicenciaTecnico> {
         child: Row(children: [
           Icon(Icons.key_outlined, size: 16, color: kCriptoLicAzul),
           SizedBox(width: 6),
-          Text(criptoT('Activar licencia de técnico'),
+          Text(criptoT('Activar licencia de soporte'),
               style: TextStyle(fontSize: 12, color: kCriptoLicAzul)),
         ]),
       );
@@ -253,7 +331,7 @@ class _VentanaActivarState extends State<_VentanaActivar> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(criptoT('Activar licencia de técnico'),
+      title: Text(criptoT('Activar licencia de soporte'),
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
       content: SizedBox(
         width: 380,

@@ -22,6 +22,8 @@
 // ------------------------------------------------------------
 // Historial
 //   v1.0  28/11/2026  Versión inicial (fase 2: modo técnico en el celular).
+//   v1.1  28/11/2026  Botón «Activar licencia de soporte» (antes «de técnico»).
+//   v1.2  28/11/2026  Botón de idioma compacto (solo 🌐) en el encabezado.
 // ============================================================
 
 import 'dart:convert';
@@ -226,7 +228,8 @@ class _CriptoSoyTecnicoPageState extends State<CriptoSoyTecnicoPage> {
       body: Column(
         children: [
           CriptoEncabezado(subtitulo: criptoT('Modo técnico'), acciones: [
-            CriptoBotonIdioma(color: Colors.white, alCambiar: () => setState(() {})),
+            CriptoBotonIdioma(
+                color: Colors.white, compacto: true, alCambiar: () => setState(() {})),
             IconButton(
               tooltip: criptoT('Volver'),
               icon: const Icon(Icons.close, color: Colors.white, size: 24),
@@ -262,7 +265,7 @@ class _CriptoSoyTecnicoPageState extends State<CriptoSoyTecnicoPage> {
           ],
         )),
         const SizedBox(height: 20),
-        criptoBotonPrincipal(criptoT('Activar licencia de técnico'), _activar,
+        criptoBotonPrincipal(criptoT('Activar licencia de soporte'), _activar,
             icono: Icons.key_outlined),
         const SizedBox(height: 12),
         criptoBotonSecundario(criptoT('Quiero ser técnico (WhatsApp)'), _pedirLicencia,

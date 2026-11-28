@@ -18,6 +18,9 @@
 // Historial
 //   v1.0  27/11/2026  Versión inicial.
 //   v1.1  28/11/2026  Textos del modo «Soy técnico» del celular (fase 2).
+//   v1.2  28/11/2026  «Activar licencia de soporte» → «Activate support license».
+//   v1.3  28/11/2026  Aviso suave sin CRIPTO Pro y ventana «Hazte CRIPTO Pro».
+//   v1.4  28/11/2026  Mensajes y llamada de voz durante la ayuda (celular).
 // ============================================================
 
 const Map<String, String> kCriptoTextosEn = {
@@ -240,7 +243,7 @@ const Map<String, String> kCriptoTextosEn = {
 
   // ---------------- Licencia de técnico (Windows) ----------------
   "Licencia de técnico activa": "Technician license active",
-  "Activar licencia de técnico": "Activate technician license",
+  "Activar licencia de soporte": "Activate support license",
   "Escriba el código completo: CRS-XXXX-XXXX-XXXX.": "Enter the full code: CRS-XXXX-XXXX-XXXX.",
   "Escriba el nombre del técnico.": "Enter the technician's name.",
   "Respuesta incompleta del servidor.": "Incomplete response from the server.",
@@ -361,4 +364,23 @@ const Map<String, String> kCriptoTextosEn = {
   "Cerrar mi licencia en este celular": "Remove my license from this phone",
   "Al activar, acepta los Términos de uso para técnicos de CRIPTO Support.":
       "By activating, you accept the CRIPTO Support Terms of use for technicians.",
+
+  // ---------------- Sin CRIPTO Pro (aviso suave) ----------------
+  "Para dar soporte desde el celular se necesita CRIPTO Pro. Puede activarlo aquí mismo o pedirlo por WhatsApp al 098 566 6807.":
+      "Giving support from a phone requires CRIPTO Pro. You can activate it right here or request it on WhatsApp at +593 98 566 6807.",
+  "Para dar soporte a celulares se necesita CRIPTO Pro. Puede activarlo aquí mismo o pedirlo por WhatsApp al 098 566 6807.":
+      "Supporting phones requires CRIPTO Pro. You can activate it right here or request it on WhatsApp at +593 98 566 6807.",
+  "Hacerme Pro": "Go Pro",
+  "Hazte CRIPTO Pro": "Get CRIPTO Pro",
+  "Con CRIPTO Pro puede dar soporte a celulares, hacer llamadas, pasar archivos y grabar las sesiones. Si ya tiene su código, actívelo ahora.":
+      "With CRIPTO Pro you can support phones, make calls, transfer files and record sessions. If you already have your code, activate it now.",
+  "Quiero CRIPTO Pro": "I want CRIPTO Pro",
+  "Ya tengo mi código": "I have my code",
+  "Hola, quiero CRIPTO Pro para dar soporte.": "Hi, I would like CRIPTO Pro to give support.",
+
+  // ---------------- Mensajes y llamada (celular) ----------------
+  "Mensajes": "Messages",
+  "Mensajes con el técnico": "Messages with the technician",
+  "En llamada": "On a call",
+  "Colgar": "Hang up",
 };

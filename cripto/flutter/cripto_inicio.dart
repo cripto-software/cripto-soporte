@@ -24,6 +24,11 @@
 //   v1.3  28/11/2026  Fase 2: botón «Soy técnico» bajo «Persona de confianza»
 //                     (abre el modo técnico; sin licencia solo explica cómo
 //                     obtenerla). «Pedir ayuda» no cambia.
+//   v1.4  28/11/2026  Botón de idioma compacto (solo 🌐): el título del
+//                     encabezado queda en una sola línea.
+//   v1.5  28/11/2026  Durante la ayuda: botón «Mensajes» para escribirle al
+//                     técnico (chat) y, si hay llamada de voz, «En llamada»
+//                     con el botón «Colgar».
 // ============================================================
 
 import 'dart:async';
@@ -38,6 +43,8 @@ import '../consts.dart';
 import '../mobile/pages/home_page.dart';
 import '../models/platform_model.dart';
 import '../models/server_model.dart';
+import '../models/chat_model.dart';
+import '../common/widgets/chat_page.dart';
 import 'cripto_acompanantes.dart';
 import 'cripto_avisos.dart';
 import 'cripto_comun.dart';
@@ -139,6 +146,33 @@ class _CriptoInicioPageState extends State<CriptoInicioPage> {
     } catch (e) {
       debugPrint('[CRIPTO] No se pudo abrir WhatsApp: $e');
     }
+  }
+
+  /// v1.5 — Mensajes con quien está conectado (chat del soporte).
+  void _abrirMensajes(Client c) {
+    debugPrint('[CRIPTO] Mensajes: abiertos con la conexión ${c.id}');
+    gFFI.chatModel.changeCurrentKey(MessageKey(c.peerId, c.id));
+    _abrir(Scaffold(
+      backgroundColor: kCriptoFondo,
+      body: Column(
+        children: [
+          CriptoEncabezado(subtitulo: criptoT('Mensajes con el técnico'), acciones: [
+            IconButton(
+              tooltip: criptoT('Volver'),
+              icon: const Icon(Icons.close, color: Colors.white, size: 24),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ]),
+          Expanded(child: ChatPage(type: ChatPageType.mobileMain)),
+        ],
+      ),
+    ));
+  }
+
+  /// v1.5 — Termina la llamada de voz con esa conexión.
+  void _colgar(Client c) {
+    debugPrint('[CRIPTO] Llamada: colgada por el cliente (${c.id})');
+    bind.cmCloseVoiceCall(id: c.id);
   }
 
   void _abrir(Widget pagina) {
@@ -351,6 +385,12 @@ class _CriptoInicioPageState extends State<CriptoInicioPage> {
                         ],
                       ),
                     ),
+                    // v1.5 — Mensajes con esta persona.
+                    IconButton(
+                      tooltip: criptoT('Mensajes'),
+                      icon: const Icon(Icons.chat_outlined, size: 24, color: kCriptoAzul),
+                      onPressed: () => _abrirMensajes(c),
+                    ),
                     SizedBox(
                       height: 44,
                       child: OutlinedButton(
@@ -371,6 +411,37 @@ class _CriptoInicioPageState extends State<CriptoInicioPage> {
               ),
           ],
         )),
+        // v1.5 — Llamada de voz en curso.
+        for (final c in activos.where((c) => c.inVoiceCall)) ...[
+          const SizedBox(height: 16),
+          criptoTarjeta(Row(
+            children: [
+              const Icon(Icons.call, size: 24, color: kCriptoVerde),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                    '${criptoT('En llamada')} · ${CriptoSesion.etiquetaDe(c)}',
+                    style: kCriCuerpoNegrita),
+              ),
+              SizedBox(
+                height: 44,
+                child: ElevatedButton.icon(
+                  onPressed: () => _colgar(c),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: kCriptoRojo,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.call_end, size: 20),
+                  label: Text(criptoT('Colgar'),
+                      style: const TextStyle(
+                          fontSize: 14, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ],
+          )),
+        ],
         if (hayTecnico && !modelo.inputOk) ...[
           const SizedBox(height: 16),
           criptoBotonPrincipal(criptoT('Permitir que el técnico toque mi pantalla'),
@@ -426,7 +497,9 @@ class _CriptoInicioPageState extends State<CriptoInicioPage> {
             children: [
               CriptoEncabezado(subtitulo: estado, acciones: [
                 CriptoBotonIdioma(
-                    color: Colors.white, alCambiar: () => setState(() {})),
+                    color: Colors.white,
+                    compacto: true,
+                    alCambiar: () => setState(() {})),
                 _menu(),
               ]),
               Expanded(child: cuerpo),
