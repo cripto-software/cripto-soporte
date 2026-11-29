@@ -29,6 +29,11 @@
 //   v1.5  28/11/2026  Durante la ayuda: botón «Mensajes» para escribirle al
 //                     técnico (chat) y, si hay llamada de voz, «En llamada»
 //                     con el botón «Colgar».
+//   v1.6  28/11/2026  Audio: al pulsar «Pedir ayuda» se pide el micrófono
+//                     (Android 11+) para que el técnico escuche el sonido del
+//                     celular. Si el cliente lo niega, la ayuda sigue igual,
+//                     sin audio. Si el permiso ya estaba y alguien apagó el
+//                     audio a propósito, se respeta.
 // ============================================================
 
 import 'dart:async';
@@ -80,9 +85,37 @@ class _CriptoInicioPageState extends State<CriptoInicioPage> {
     super.dispose();
   }
 
+  /// v1.6 — Deja listo el audio del celular para que el técnico lo escuche.
+  /// Nunca bloquea «Pedir ayuda»: si algo falla, la ayuda sigue sin audio.
+  Future<void> _prepararAudio() async {
+    try {
+      if (androidVersion < 30) {
+        debugPrint('[CRIPTO] Audio: Android $androidVersion no permite '
+            'compartir el sonido del celular');
+        return;
+      }
+      if (await AndroidPermissionManager.check(kRecordAudio)) {
+        debugPrint('[CRIPTO] Audio: permiso del micrófono ya concedido');
+        return;
+      }
+      debugPrint('[CRIPTO] Audio: se pide el permiso del micrófono');
+      final concedido = await AndroidPermissionManager.request(kRecordAudio);
+      debugPrint('[CRIPTO] Audio: permiso ${concedido ? 'concedido' : 'negado'}');
+      if (concedido) {
+        await bind.mainSetOption(
+            key: kOptionEnableAudio, value: defaultOptionYes);
+      }
+      await gFFI.serverModel.checkAndroidPermission();
+    } catch (e) {
+      debugPrint('[CRIPTO] Audio: no se pudo preparar ($e)');
+    }
+  }
+
   Future<void> _pedirAyuda(ServerModel modelo) async {
     debugPrint('[CRIPTO] Pedir ayuda');
     await CriptoRegistro.agregar(evento: 'Pidió ayuda');
+    if (!mounted) return;
+    await _prepararAudio();
     if (!mounted) return;
     if (bind.mainGetLocalOption(key: 'show-scam-warning') != 'N') {
       await showDialog(
