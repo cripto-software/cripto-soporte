@@ -168,6 +168,34 @@
 #                     el giro bloqueado, y vuelve a lo normal al salir; la
 #                     pantalla remota se ajusta al celular por defecto
 #                     (calidad equilibrada para datos móviles).
+#   v3.0  28/11/2026  Llamada de voz en el celular (como cliente y como
+#                     técnico): si falta el permiso del micrófono, el propio
+#                     Android lo pide en el momento de iniciar la llamada y la
+#                     reintenta sola al aceptarlo (MainActivity.kt). Se QUITA el
+#                     pedido de micrófono de la v2.9 en server_model.dart: si el
+#                     cliente lo negaba, la llamada quedaba en espera 2 minutos;
+#                     ahora lo pide un solo lugar. Mensaje claro (español e
+#                     inglés) si se niega el micrófono.
+#   v3.1  28/11/2026  Calidad de audio y video al 100 %:
+#                     • Celular del cliente: se transmite la pantalla en su
+#                       resolución REAL. RustDesk la reducía a la mitad por
+#                       defecto con codificación por software (pantallas de
+#                       más de 1200 px); ahora solo se reduce si alguien activa
+#                       esa opción a propósito (video_service.rs).
+#                     • Celular del técnico: calidad «mejor» y 60 fps por
+#                       defecto (sin 4:4:4, que muchos celulares no decodifican
+#                       por hardware). Se puede bajar en la sesión.
+#                     • Audio: al pulsar «Pedir ayuda» se pide el micrófono
+#                       (Android 11+) para que el técnico ESCUCHE el sonido del
+#                       celular; si el cliente lo niega, la ayuda sigue sin
+#                       audio (cripto_inicio.dart v1.6).
+#   v3.2  28/11/2026  Registro pericial en cada equipo (Android y Windows):
+#                     cripto/rust/cripto_evidencia.rs (nuevo) guarda cada
+#                     inicio y fin de sesión y cada conexión saliente del
+#                     técnico en un archivo de solo agregar, con cadena
+#                     SHA-256 y firma Ed25519 de la llave del equipo. No
+#                     guarda contraseñas, pases ni credenciales. Nunca detiene
+#                     una sesión si algo falla.
 # ============================================================
 
 import os
@@ -517,11 +545,14 @@ AJUSTES_IMAGEN_CRIPTO = {
     "view_style": "adaptive",    # Ajustar la pantalla remota a la ventana
     "codec-preference": "auto",  # El mejor códec que soporten los dos equipos
 }
-# v2.9 — Celular del técnico: pantalla remota ajustada al celular y calidad
-# equilibrada (rinde mejor con datos móviles). El técnico puede cambiarlo.
+# v2.9 — Celular del técnico: pantalla remota ajustada al celular. El técnico
+# puede cambiarlo en la sesión.
+# v3.1 — Calidad «mejor» y 60 fps (antes «balanced»). Sin i444: muchos
+# celulares no decodifican 4:4:4 por hardware y se pondría lento.
 AJUSTES_IMAGEN_CELULAR = {
     "view_style": "adaptive",
-    "image_quality": "balanced",
+    "image_quality": "best",
+    "custom-fps": "60",
     "codec-preference": "auto",
 }
 # Ajustes fijos de fábrica: el servidor propio no se puede cambiar desde la app.
@@ -1442,19 +1473,60 @@ def aplicar_aviso_pro() -> None:
 
 
 def aplicar_llamada_celular() -> None:
-    """v2.9 — Llamada de voz en el celular: pedir el micrófono al aceptar (solo Android)."""
+    """v3.0 — Llamada de voz en el celular: el micrófono se pide al iniciar la llamada (solo Android).
+
+    v2.9 lo pedía en server_model.dart al aceptar; se reemplaza por este punto
+    único en MainActivity.kt, que cubre al cliente y al técnico.
+    """
     reemplazar_una_vez(
-        RAIZ / "flutter" / "lib" / "models" / "server_model.dart",
-        r"      \(\) => handleVoiceCall\(client, true\),",
-        "      () async {\n"
-        "        // CRIPTO v2.9: el micrófono se pide al aceptar la llamada.\n"
-        "        if (isAndroid && !await AndroidPermissionManager.check(kRecordAudio)) {\n"
-        "          await AndroidPermissionManager.request(kRecordAudio);\n"
+        RAIZ / "flutter" / "android" / "app" / "src" / "main" / "kotlin" / "com" / "carriez"
+        / "flutter_hbb" / "MainActivity.kt",
+        r"(    private fun onVoiceCallStarted\(\) \{\n        var ok = false)",
+        "    private fun onVoiceCallStarted() {\n"
+        "        // CRIPTO v3.0: sin permiso del micrófono, se pide aquí y la llamada se\n"
+        "        // reintenta sola al aceptarlo (sirve como cliente y como técnico).\n"
+        "        if (!XXPermissions.isGranted(this, android.Manifest.permission.RECORD_AUDIO)) {\n"
+        "            Log.d(logTag, \"[CRIPTO] Llamada: se pide el permiso del micrófono\")\n"
+        "            XXPermissions.with(this)\n"
+        "                .permission(android.Manifest.permission.RECORD_AUDIO)\n"
+        "                .request { _, all ->\n"
+        "                    android.os.Handler(android.os.Looper.getMainLooper()).post {\n"
+        "                        if (all) {\n"
+        "                            onVoiceCallStarted()\n"
+        "                        } else {\n"
+        "                            flutterMethodChannel?.invokeMethod(\"msgbox\", mapOf(\n"
+        "                                \"type\" to \"custom-nook-nocancel-hasclose-error\",\n"
+        "                                \"title\" to \"Voice call\",\n"
+        "                                \"text\" to audioRecordHandle.getVoiceCallStartError()))\n"
+        "                        }\n"
+        "                    }\n"
+        "                }\n"
+        "            return\n"
         "        }\n"
-        "        handleVoiceCall(client, true);\n"
-        "      },",
-        "Micrófono al aceptar la llamada de voz",
+        "        var ok = false",
+        "Micrófono pedido al iniciar la llamada de voz (Kotlin)",
     )
+    # Mensaje claro si el cliente niega el micrófono (antes hablaba de una
+    # página «Compartir pantalla» que en CRIPTO Support no existe).
+    clave = r'To start a voice call, enable \"Audio capture\" on the \"Share screen\" page.'
+    reemplazar_una_vez(
+        RAIZ / "src" / "lang" / "es.rs",
+        r'\("' + re.escape(clave) + r'", "(?:[^"\\]|\\.)*"\),',
+        '("' + clave + '", "Para la llamada de voz, permita el micrófono a CRIPTO Support: '
+        'Ajustes del celular → Aplicaciones → CRIPTO Support → Permisos → Micrófono."),',
+        "Mensaje del micrófono (español)",
+    )
+    en = RAIZ / "src" / "lang" / "en.rs"
+    texto = en.read_text(encoding="utf-8")
+    if clave not in texto:
+        ancla = re.search(r'(?m)^\s*\("connecting_status", "[^"]*"\),\n', texto)
+        if not ancla:
+            error("No se encontró dónde agregar el mensaje del micrófono en en.rs.")
+        linea = ('        ("' + clave + '", "For the voice call, allow CRIPTO Support to use the '
+                 'microphone: phone Settings → Apps → CRIPTO Support → Permissions → Microphone."),\n')
+        texto = texto[:ancla.end()] + linea + texto[ancla.end():]
+        en.write_text(texto, encoding="utf-8")
+    ok("Mensaje del micrófono (inglés)")
 
 
 def aplicar_rotacion_celular() -> None:
@@ -1503,6 +1575,99 @@ def aplicar_rotacion_celular() -> None:
     )
 
 
+def aplicar_calidad_celular() -> None:
+    """v3.1 — Pantalla del celular en resolución real (solo Android).
+
+    RustDesk trae «enable-android-software-encoding-half-scale» activada por
+    defecto (las opciones «enable-*» valen Sí si están vacías), así que con
+    codificación por software una pantalla de 1080×2400 se enviaba a 540×1200.
+    Ahora solo se reduce si la opción se pone en «Y» de forma explícita.
+    """
+    reemplazar_una_vez(
+        RAIZ / "src" / "server" / "video_service.rs",
+        r"let half_scale = !hardware && scale_soft;",
+        "// [CRIPTO] Resolución real por defecto: solo se reduce a la mitad si la\n"
+        "    // opción se activó a propósito («Y»), no cuando está vacía.\n"
+        "    let half_scale = !hardware && scale_soft && Config::get_option(SCALE_SOFT) == \"Y\";",
+        "Pantalla del celular en resolución real (sin reducir a la mitad)",
+    )
+
+
+def aplicar_evidencia() -> None:
+    """v3.2 — Registro pericial con cadena de hash y firma (Android y Windows).
+
+    Toda la lógica vive en cripto/rust/cripto_evidencia.rs; aquí solo se
+    registra el módulo y se agregan 3 llamadas (no se quita nada).
+    """
+    origen = RAIZ / "cripto" / "rust" / "cripto_evidencia.rs"
+    if not origen.exists():
+        error(f"Falta el archivo {origen.relative_to(RAIZ)}.")
+    shutil.copyfile(origen, RAIZ / "src" / "cripto_evidencia.rs")
+    ok("Módulo de evidencia copiado a src/cripto_evidencia.rs")
+
+    reemplazar_una_vez(
+        RAIZ / "src" / "lib.rs",
+        r"(?m)^mod cripto_licencia; // CRIPTO v2\.3$",
+        "mod cripto_licencia; // CRIPTO v2.3\nmod cripto_evidencia; // CRIPTO v3.2",
+        "Registro del módulo de evidencia",
+    )
+
+    conexion = RAIZ / "src" / "server" / "connection.rs"
+    # Inicio de la sesión: justo después de autorizar (ya se sabe el tipo).
+    reemplazar_una_vez(
+        conexion,
+        r"(?m)^        self\.normalize_conn_audit_auth_fields\(\);\n",
+        "        self.normalize_conn_audit_auth_fields();\n"
+        "        // CRIPTO v3.2: registro pericial del inicio de la sesión (sin claves ni pases).\n"
+        "        crate::cripto_evidencia::registrar(\n"
+        "            \"SESION_INICIO\",\n"
+        "            json!({\n"
+        "                \"conexion\": self.inner.id(),\n"
+        "                \"tecnico_id\": self.lr.my_id.clone(),\n"
+        "                \"tecnico_nombre\": self.lr.my_name.clone(),\n"
+        "                \"plataforma\": self.lr.my_platform.clone(),\n"
+        "                \"ip\": self.ip.clone(),\n"
+        "                \"tipo\": self.authed_conn_type().map(AuthConnType::as_str).unwrap_or(\"unknown\"),\n"
+        "                \"con_pase\": !self.lr.cripto_pase.is_empty(),\n"
+        "            }),\n"
+        "        );\n",
+        "Evidencia: inicio de sesión",
+    )
+    # Fin de la sesión: una sola vez por conexión (después de marcarla cerrada).
+    reemplazar_una_vez(
+        conexion,
+        r"(?m)^        self\.closed = true;\n",
+        "        self.closed = true;\n"
+        "        // CRIPTO v3.2: registro pericial del fin de la sesión.\n"
+        "        if self.authorized {\n"
+        "            crate::cripto_evidencia::registrar(\n"
+        "                \"SESION_FIN\",\n"
+        "                json!({\n"
+        "                    \"conexion\": self.inner.id(),\n"
+        "                    \"tecnico_id\": self.lr.my_id.clone(),\n"
+        "                    \"motivo\": reason,\n"
+        "                }),\n"
+        "            );\n"
+        "        }\n",
+        "Evidencia: fin de sesión",
+    )
+    # Programa del técnico: a qué equipo se conecta y si llevó pase.
+    reemplazar_una_vez(
+        RAIZ / "src" / "client.rs",
+        r"    let cripto_pase = crate::cripto_licencia::pedir_pase\(&cripto_destino\)\.await;\n",
+        "    let cripto_pase = crate::cripto_licencia::pedir_pase(&cripto_destino).await;\n"
+        "    // CRIPTO v3.2: registro pericial de la conexión saliente (sin el pase).\n"
+        "    crate::cripto_evidencia::registrar(\n"
+        "        \"CONEXION_SALIENTE\",\n"
+        "        serde_json::json!({\n"
+        "            \"destino_id\": cripto_destino.clone(),\n"
+        "            \"con_pase\": !cripto_pase.is_empty(),\n"
+        "        }),\n"
+        "    );\n",
+        "Evidencia: conexión saliente del técnico",
+    )
+
+
 def main() -> None:
     windows = "--windows" in sys.argv[1:]
     print(f"[CRIPTO] Aplicando marca CRIPTO Support ({'Windows' if windows else 'Android'})…")
@@ -1511,6 +1676,7 @@ def main() -> None:
     aplicar_licencia()  # v2.3 — pases de licencia (Android valida, Windows pide)
     aplicar_idiomas()  # v2.7 — español e inglés (Windows y Android)
     aplicar_celular_a_pc()  # v2.8 — la PC exige pase a los celulares
+    aplicar_evidencia()  # v3.2 — registro pericial con cadena de hash y firma
     if windows:
         aplicar_windows()
     else:
@@ -1520,6 +1686,7 @@ def main() -> None:
         aplicar_celular_tecnico()  # v2.8 — modo «Soy técnico»
         aplicar_llamada_celular()  # v2.9 — micrófono en la llamada de voz
         aplicar_rotacion_celular()  # v2.9 — horizontal al controlar desde el celular
+        aplicar_calidad_celular()  # v3.1 — pantalla del celular en resolución real
     aplicar_aviso_pro()  # v2.9 — aviso suave «CRIPTO Pro» (Windows y Android)
     print("[CRIPTO] Marca aplicada correctamente.")
 
