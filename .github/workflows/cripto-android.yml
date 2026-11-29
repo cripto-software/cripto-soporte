@@ -33,6 +33,12 @@
 #                     calculado en cada trabajo),
 #                     igual en APK y AAB, como exige Google Play. Muestra la
 #                     huella SHA-256 del certificado en el resumen.
+#   v1.4  28/11/2026  Seguridad de la cadena de suministro: atestación de
+#                     procedencia firmada (SLSA, GitHub) de cada APK, para
+#                     probar que salió de este repositorio sin alteraciones, y
+#                     trabajo «Auditoría de seguridad» (RustSec + SBOM
+#                     CycloneDX) que corre en paralelo y nunca detiene la
+#                     compilación.
 # Mantenimiento: tras cada «Sync fork», si la compilación falla,
 # copiar aquí las versiones del bloque env de flutter-build.yml.
 # ============================================================
@@ -70,6 +76,11 @@ jobs:
     needs: [generate-bridge]
     name: APK ${{ matrix.job.arch }}
     runs-on: ubuntu-24.04
+    # v1.4 — Permisos solo para firmar la atestación de procedencia.
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
     timeout-minutes: 150
     strategy:
       fail-fast: false
@@ -293,6 +304,14 @@ jobs:
           cat entrega/*.sha256 >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
 
+      # v1.4 — Prueba de procedencia firmada: cualquiera puede verificar con
+      # «gh attestation verify <apk> -R cripto-software/cripto-soporte».
+      - name: Atestación de procedencia (SLSA)
+        continue-on-error: true
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: entrega/*.apk
+
       - name: Subir APK
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -495,3 +514,65 @@ jobs:
           path: entrega-play/
           retention-days: 30
           if-no-files-found: error
+
+  # ============================================================
+  # v1.4 — Auditoría de seguridad de dependencias (informativa)
+  # Revisa Cargo.lock contra la base RustSec (vulnerabilidades y
+  # librerías sin mantenimiento) y genera el inventario de componentes
+  # (SBOM CycloneDX). Corre en paralelo y NUNCA detiene la compilación.
+  # ============================================================
+  auditoria-seguridad:
+    name: Auditoría de seguridad
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    continue-on-error: true
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+      - name: Instalar herramientas (cargo-audit y cargo-cyclonedx)
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          cargo +stable install --locked cargo-audit --version 0.23.0
+          cargo +stable install --locked cargo-cyclonedx --version 0.5.10
+
+      - name: Revisar vulnerabilidades conocidas (RustSec)
+        shell: bash
+        run: |
+          set +e
+          mkdir -p auditoria
+          cargo +stable audit --json > auditoria/cargo-audit.json
+          cargo +stable audit > auditoria/cargo-audit.txt 2>&1
+          VULN=$(jq '.vulnerabilities.count // 0' auditoria/cargo-audit.json 2>/dev/null || echo "?")
+          AVISOS=$(jq '[.warnings[]?[]?] | length' auditoria/cargo-audit.json 2>/dev/null || echo "?")
+          {
+            echo "## 🔎 Auditoría de dependencias (RustSec)"
+            echo ""
+            echo "- Vulnerabilidades conocidas: **$VULN**"
+            echo "- Avisos (sin mantenimiento, retiradas, etc.): **$AVISOS**"
+            echo "- Detalle completo en el artefacto «auditoria-seguridad»."
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: Inventario de componentes (SBOM CycloneDX)
+        shell: bash
+        run: |
+          set +e
+          cargo +stable cyclonedx --manifest-path Cargo.toml --format json --spec-version 1.5 --override-filename cripto-support-sbom
+          if [[ -f cripto-support-sbom.json ]]; then
+            cp cripto-support-sbom.json auditoria/
+            (cd auditoria && sha256sum cripto-support-sbom.json > cripto-support-sbom.json.sha256)
+            echo "- SBOM CycloneDX 1.5 generado: \`cripto-support-sbom.json\`" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::No se pudo generar el SBOM (no detiene la compilación)."
+          fi
+          exit 0
+
+      - name: Subir el informe
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: auditoria-seguridad-android
+          path: auditoria/
+          retention-days: 90
+          if-no-files-found: warn
